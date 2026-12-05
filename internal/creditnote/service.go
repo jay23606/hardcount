@@ -139,6 +139,34 @@ type Refunder interface {
 	FindRefundForCreditNote(ctx context.Context, paymentIntentID, creditNoteID string) (string, domain.RefundStatus, error)
 }
 
+// stripeConnectionChecker is implemented by a refunder that can tell, without
+// calling Stripe, whether the tenant has Stripe keys for the mode of ctx.
+// A refunder without it is taken as connected.
+type stripeConnectionChecker interface {
+	StripeConnected(ctx context.Context) (bool, error)
+}
+
+// requireStripeConnected answers errs.StripeNotConnected when there is no
+// refunder or the tenant has no Stripe keys for the mode. A failure to read
+// the credentials is returned as is.
+func (s *Service) requireStripeConnected(ctx context.Context) error {
+	if s.refunder == nil {
+		return errs.StripeNotConnected()
+	}
+	chk, ok := s.refunder.(stripeConnectionChecker)
+	if !ok {
+		return nil
+	}
+	connected, err := chk.StripeConnected(ctx)
+	if err != nil {
+		return fmt.Errorf("check Stripe connection: %w", err)
+	}
+	if !connected {
+		return errs.StripeNotConnected()
+	}
+	return nil
+}
+
 // refundOutcomeUnknown reports whether a CreateRefund error leaves open that
 // Stripe made the refund. The refunder's errors answer through
 // OutcomeUnknown(), declared here because this package may not import the
@@ -2314,7 +2342,7 @@ func (s *Service) runPostIssueExternalLegs(ctx context.Context, tenantID, id str
 //   - CN status != issued (drafts use Issue(); voided CNs are terminal)
 //   - refund_status not in (failed, unknown, pending, none) — succeeded is final
 //   - refund_amount_cents == 0 (credit-only CN; no Stripe leg exists)
-//   - refunder not wired (Stripe not connected)
+//   - Stripe not connected for the mode (409 stripe_not_connected)
 //   - invoice has no PaymentIntent (paid via credits only)
 func (s *Service) RetryRefund(ctx context.Context, tenantID, id string) (domain.CreditNote, error) {
 	cn, err := s.store.Get(ctx, tenantID, id)
@@ -2361,8 +2389,10 @@ func (s *Service) RetryRefund(ctx context.Context, tenantID, id string) (domain.
 	if cn.RefundAmountCents <= 0 {
 		return domain.CreditNote{}, errs.InvalidState("credit-only credit note has no refund leg to retry")
 	}
-	if s.refunder == nil {
-		return domain.CreditNote{}, errs.InvalidState("refunder not configured — connect Stripe before retrying refund")
+	// Answered before the claim and any Stripe call: with no keys for this
+	// mode a retry cannot succeed, and the note must stay as it was.
+	if err := s.requireStripeConnected(ctx); err != nil {
+		return domain.CreditNote{}, err
 	}
 	inv, err := s.invoices.Get(ctx, tenantID, cn.InvoiceID)
 	if err != nil {

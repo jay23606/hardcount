@@ -144,6 +144,20 @@ func NewStripeRefunder(clients *StripeClients) *StripeRefunder {
 	return &StripeRefunder{clients: clients}
 }
 
+// StripeConnected reports whether the tenant has Stripe keys for the mode of
+// ctx. It reads the stored credentials and calls no Stripe API. A nil refunder
+// (no credential store wired) is not connected.
+func (r *StripeRefunder) StripeConnected(ctx context.Context) (bool, error) {
+	if r == nil {
+		return false, nil
+	}
+	sc, err := r.clients.ResolveCtx(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read Stripe credentials: %w", err)
+	}
+	return sc != nil, nil
+}
+
 // CreateRefund creates a Stripe refund for the given PaymentIntent.
 //
 // `idempotencyKey` is mandatory in production — same key + same params
