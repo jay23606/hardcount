@@ -284,14 +284,24 @@ func firstPeriodFromStart(at time.Time, billingTime domain.SubscriptionBillingTi
 	return ps, pe, anchorDay
 }
 
+// planReadError answers a failed plan read. errs.ErrNotFound is a 422 naming
+// plan_id; any other error is a fault of the server, returned wrapped (a 500).
+func planReadError(err error, planID string) error {
+	if errors.Is(err, errs.ErrNotFound) {
+		return errs.Invalid("plan_id", fmt.Sprintf("plan %q not found", planID))
+	}
+	return fmt.Errorf("read plan %s: %w", planID, err)
+}
+
 // readNewPlan reads the plan a create or a plan change puts the subscription
 // on, and refuses an archived one: an archived plan takes no new business
 // (ADR-067), though it keeps billing the subscriptions already on it. A plan
-// that cannot be read is refused as not found, naming plan_id.
+// that does not exist is refused as not found, naming plan_id. Any other read
+// error (a database fault, a timeout) is returned wrapped, so it is a 500.
 func (s *Service) readNewPlan(ctx context.Context, tenantID, planID string) (domain.Plan, error) {
 	plan, err := s.plans.GetPlan(ctx, tenantID, planID)
 	if err != nil {
-		return domain.Plan{}, errs.Invalid("plan_id", fmt.Sprintf("plan %q not found", planID))
+		return domain.Plan{}, planReadError(err, planID)
 	}
 	if plan.Status == domain.PlanArchived {
 		return domain.Plan{}, errs.InvalidState(fmt.Sprintf("plan %q is archived — unarchive it or pick an active plan", planID))
@@ -324,6 +334,12 @@ func (s *Service) rejectCurrencyMismatch(ctx context.Context, tenantID, customer
 		// Read the outgoing plan's currency. A read error fails the check,
 		// so that currency is never left out of it.
 		op, err := s.plans.GetPlan(ctx, tenantID, outgoingPlanID)
+		if errors.Is(err, errs.ErrNotFound) {
+			// The subscription's own plan cannot be deleted, so its absence is
+			// a fault of the server. It is not wrapped with %w: that would
+			// answer 404.
+			return fmt.Errorf("currency pin: outgoing plan %q is missing", outgoingPlanID)
+		}
 		if err != nil {
 			return fmt.Errorf("currency pin: outgoing plan %q: %w", outgoingPlanID, err)
 		}
@@ -332,7 +348,7 @@ func (s *Service) rejectCurrencyMismatch(ctx context.Context, tenantID, customer
 	}
 	plan, err := s.plans.GetPlan(ctx, tenantID, planID)
 	if err != nil {
-		return errs.Invalid("plan_id", fmt.Sprintf("plan %q not found", planID))
+		return planReadError(err, planID)
 	}
 	switch cur := strings.ToUpper(strings.TrimSpace(plan.Currency)); {
 	case cur == "":

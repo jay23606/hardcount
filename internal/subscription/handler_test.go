@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/gethardcount/hardcount/internal/auth"
 	"github.com/gethardcount/hardcount/internal/domain"
+	"github.com/gethardcount/hardcount/internal/errs"
 )
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,7 @@ type plansMock struct{ plans map[string]domain.Plan }
 func (m *plansMock) GetPlan(_ context.Context, _, id string) (domain.Plan, error) {
 	p, ok := m.plans[id]
 	if !ok {
-		return domain.Plan{}, errors.New("plan not found")
+		return domain.Plan{}, errs.ErrNotFound
 	}
 	return p, nil
 }
