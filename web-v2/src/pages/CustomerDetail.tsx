@@ -435,7 +435,7 @@ export default function CustomerDetailPage() {
             <div className="flex-1 min-w-0 px-6 py-4">
               <p className="text-sm text-muted-foreground">Email</p>
               <div className="flex items-center gap-2 mt-1">
-                <p className="text-sm font-medium text-foreground break-all">{customer.email || '—'}</p>
+                <p className="min-w-0 truncate text-sm font-medium text-foreground" title={customer.email || undefined}>{customer.email || '—'}</p>
                 {customer.email_status === 'bounced' && (
                   <Badge variant="destructive" className="text-xs" title={customer.email_bounce_reason || 'Permanent delivery failure'}>
                     Bounced

@@ -50,6 +50,7 @@ original text.
 
 ### Fixed
 
+- **A long customer email address no longer breaks inside a word on the customer page.** It used to split inside the domain, for example `…@exam` and `ple.com`. Now a long address is cut with an ellipsis, and the full address shows on hover. ([#1110](https://github.com/gethardcount/hardcount/issues/1110))
 - **Many requests at once no longer wait for each other until they time out.** Plan changes, customer archives, billing-profile saves, recipe installs, credit-note issues and the payment-update page each took a second database connection while they held one. Now each takes one.
 - **A request that sends `Connection: Upgrade` and meets a server fault answers `500` `internal_error`.** It answered `200` with an empty body.
 - **Issuing a credit note that another request voids at the same moment answers `409`.** It answered `200` with the voided note, and a refund or an `auto_issue` create answered `201`.
