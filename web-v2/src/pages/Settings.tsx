@@ -60,7 +60,7 @@ import { useOnboardingSteps } from '@/hooks/useOnboardingSteps'
 import { EmailSettingsPanel } from '@/components/settings/EmailSettingsPanel'
 import { Callout } from '@/components/Callout'
 import { UnsavedChangesGuard } from '@/components/UnsavedChangesGuard'
-import { stripeVerifyNotice, STRIPE_VERIFY_TOAST_BODY } from '@/lib/stripeVerify'
+import { stripeTaxReady, stripeVerifyNotice, STRIPE_VERIFY_TOAST_BODY } from '@/lib/stripeVerify'
 import { CONTENT_BAND } from '@/lib/contentBand'
 import { COMPANY_EMAIL_HINT, CREDIT_LOW_THRESHOLD_HINT, TOPUP_VALIDITY_HINT, sharedSettingsNotice, invoiceNumberPreview } from '@/lib/settingsCopy'
 import { API_ORIGIN } from '@/lib/apiOrigin'
@@ -184,6 +184,16 @@ export default function SettingsPage() {
   const sharedNotice = sharedSettingsNotice(livemode)
   const queryClient = useQueryClient()
   const modeClients = useBothModeQueryClients()
+  // Stripe Tax needs a working Stripe key for this mode. Same query as the
+  // Payments tab, so the two share one cache entry.
+  const stripeQuery = useQuery({
+    queryKey: ['stripe-credentials'],
+    queryFn: () => api.listStripeCredentials(),
+  })
+  // Blocked only once the keys have loaded and no working key is saved. While
+  // they load, or if they fail to load, the option stays as it was.
+  const stripeKeys = stripeQuery.data?.data
+  const stripeTaxBlocked = stripeKeys !== undefined && !stripeTaxReady(stripeKeys, livemode)
 
   const formMethods = useForm<SettingsFormData>({
     resolver: zodResolver(settingsSchema),
@@ -804,18 +814,26 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setValue('tax_provider', 'stripe_tax', { shouldDirty: true })}
+                      disabled={stripeTaxBlocked}
                       className={cn(
                         'text-left p-4 rounded-lg border transition-colors',
                         form.tax_provider === 'stripe_tax'
                           ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                          : 'border-border hover:border-muted-foreground/50'
+                          : 'border-border hover:border-muted-foreground/50',
+                        stripeTaxBlocked && 'opacity-60 cursor-not-allowed hover:border-border'
                       )}
                     >
                       <div className="font-medium text-sm text-foreground flex items-center gap-2">
                         Stripe Tax
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">AUTO</span>
                       </div>
-                      <div className="text-xs text-muted-foreground mt-1">Stripe works out the right tax for each customer's country or state. Connect Stripe in the Payments tab first.</div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {stripeTaxBlocked
+                          ? form.tax_provider === 'stripe_tax'
+                            ? `Selected, but there's no working Stripe key for ${livemode ? 'live' : 'test'} mode, so Stripe can't work out tax. Fix the key in the Payments tab, or pick another option.`
+                            : `Needs a working Stripe key for ${livemode ? 'live' : 'test'} mode. Connect and verify one in the Payments tab first.`
+                          : "Stripe works out the right tax for each customer's country or state."}
+                      </div>
                     </button>
                   </div>
                 </div>
@@ -1347,7 +1365,7 @@ function StripeCard({ livemode, current, onChanged }: {
           )}
         </StepRow>
 
-        {managing && connected && (
+        {connected && (
           <div className="pt-4 border-t border-border">
             <DisconnectAction mode={livemode ? 'live' : 'test'} onDone={onChanged} />
           </div>

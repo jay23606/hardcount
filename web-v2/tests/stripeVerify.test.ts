@@ -3,7 +3,7 @@
 // kind the server records.
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { liveStripeBanner, stripeKeyState, stripeVerifyNotice } from '../src/lib/stripeVerify.ts'
+import { liveStripeBanner, stripeKeyState, stripeTaxReady, stripeVerifyNotice } from '../src/lib/stripeVerify.ts'
 
 test('a refused key asks for the current keys, red, with Stripe named in Details', () => {
   const n = stripeVerifyNotice('rejected')
@@ -73,4 +73,13 @@ test('the live banner says what happens without a usable live key', () => {
   assert.equal(refused.cta, 'Replace key')
   assert.equal(liveStripeBanner('connected'), null)
   assert.equal(liveStripeBanner(undefined), null, 'no banner while the keys are still loading')
+})
+
+test('Stripe Tax needs a verified, not refused key for the mode', () => {
+  const ok = { livemode: false, verified_at: '2026-12-01T00:00:00Z' }
+  assert.equal(stripeTaxReady([ok], false), true)
+  assert.equal(stripeTaxReady([{ ...ok, last_verified_error: 'refused' }], false), false, 'a refused key')
+  assert.equal(stripeTaxReady([{ livemode: false, verified_at: null }], false), false, 'a key not checked yet')
+  assert.equal(stripeTaxReady([ok], true), false, 'a test key does not count for live mode')
+  assert.equal(stripeTaxReady([], false), false, 'no key saved')
 })

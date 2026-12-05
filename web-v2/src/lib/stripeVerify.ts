@@ -71,6 +71,17 @@ export function stripeKeyState(
   return 'connected'
 }
 
+// Whether Stripe Tax can be chosen for a mode: a saved key that Stripe has
+// verified and not refused. A key Stripe could not check yet has no verified_at,
+// so it does not count either.
+export function stripeTaxReady(
+  creds: readonly { livemode: boolean; verified_at?: string | null; last_verified_error?: string }[],
+  livemode: boolean,
+): boolean {
+  const key = creds.find(c => c.livemode === livemode)
+  return !!key && !!key.verified_at && !key.last_verified_error
+}
+
 // The live-mode banner's sentence when live mode cannot charge cards, or null
 // when it can. The two cases differ on the server. With no live key nothing is
 // charged at all: an owed invoice is emailed for the customer to pay

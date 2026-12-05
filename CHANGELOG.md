@@ -50,6 +50,7 @@ original text.
 
 ### Fixed
 
+- **Settings: Disconnect is shown whenever a Stripe key is saved, including a refused key or one with no webhook secret.** It was under Manage, which opened only once the key was verified and the webhook secret saved. **Stripe Tax can be picked only with a verified Stripe key for the mode.** It could be picked with no Stripe connected.
 - **Many requests at once no longer wait for each other until they time out.** Plan changes, customer archives, billing-profile saves, recipe installs, credit-note issues and the payment-update page each took a second database connection while they held one. Now each takes one.
 - **A request that sends `Connection: Upgrade` and meets a server fault answers `500` `internal_error`.** It answered `200` with an empty body.
 - **Issuing a credit note that another request voids at the same moment answers `409`.** It answered `200` with the voided note, and a refund or an `auto_issue` create answered `201`.
