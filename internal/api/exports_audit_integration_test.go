@@ -386,7 +386,7 @@ func TestExportsAudit_FailClosed_NoBytesStreamWhenTheRowCannotBeWritten(t *testi
 	// Stores are nil on purpose: reaching them at all would be the bug. The
 	// handler must refuse before it touches tenant data.
 	auditor := &failingAuditor{}
-	h := newExportsHandler(nil, nil, nil, nil, auditor, &panicStreamer{t: t})
+	h := newExportsHandler(nil, nil, nil, nil, auditor, &panicStreamer{t: t}, nil)
 
 	// csvHeader is the first cell of THIS export's header row. The absence check
 	// must be per-export: a shared grep for a handful of column names was

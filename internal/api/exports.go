@@ -103,6 +103,12 @@ type auditStreamer interface {
 	Stream(ctx context.Context, tenantID string, filter audit.QueryFilter, fn func(domain.AuditEntry) error) error
 }
 
+// exportZones resolves the tenant's billing timezone, the zone its calendar
+// days are counted in. *billing.Engine satisfies it. Nil counts UTC days.
+type exportZones interface {
+	TenantLocation(ctx context.Context, tenantID string) (*time.Location, error)
+}
+
 type exportsHandler struct {
 	customers     *customer.PostgresStore
 	invoices      *invoice.PostgresStore
@@ -110,6 +116,7 @@ type exportsHandler struct {
 	usage         *usage.PostgresStore
 	audit         exportAuditor
 	auditLog      auditStreamer
+	zones         exportZones
 }
 
 func newExportsHandler(
@@ -119,6 +126,7 @@ func newExportsHandler(
 	u *usage.PostgresStore,
 	auditor exportAuditor,
 	auditLog auditStreamer,
+	zones exportZones,
 ) *exportsHandler {
 	return &exportsHandler{
 		customers:     c,
@@ -127,6 +135,7 @@ func newExportsHandler(
 		usage:         u,
 		audit:         auditor,
 		auditLog:      auditLog,
+		zones:         zones,
 	}
 }
 
@@ -553,6 +562,14 @@ func (h *exportsHandler) exportSubscriptions(w http.ResponseWriter, r *http.Requ
 
 // ---- Usage events ----
 
+// exportSpanExceeded reports whether `to` is more than usageExportMaxSpanDays
+// calendar days after `from`, counted on the tenant's clock in loc. On a day
+// with no clock change this is the same as 366 × 24 hours; across a clock
+// change a range of 366 tenant days is accepted, as the issue asks.
+func exportSpanExceeded(from, to time.Time, loc *time.Location) bool {
+	return to.After(from.In(loc).AddDate(0, 0, usageExportMaxSpanDays))
+}
+
 func (h *exportsHandler) exportUsageEvents(w http.ResponseWriter, r *http.Request) {
 	tenantID := auth.TenantID(r.Context())
 	if tenantID == "" {
@@ -569,7 +586,15 @@ func (h *exportsHandler) exportUsageEvents(w http.ResponseWriter, r *http.Reques
 		respond.BadRequest(w, r, "usage-events export requires `from` and `to` query params (RFC3339)")
 		return
 	}
-	if to.Sub(from) > usageExportMaxSpanDays*24*time.Hour {
+	loc := time.UTC
+	if h.zones != nil {
+		loc, err = h.zones.TenantLocation(r.Context(), tenantID)
+		if err != nil {
+			respond.FromError(w, r, err, "export")
+			return
+		}
+	}
+	if exportSpanExceeded(from, to, loc) {
 		respond.BadRequest(w, r, fmt.Sprintf("date range exceeds %d days — split into multiple calls", usageExportMaxSpanDays))
 		return
 	}

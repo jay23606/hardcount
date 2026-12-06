@@ -657,6 +657,7 @@ func wire(db *postgres.DB, clk clock.Clock, rdb *redis.Client, opts ...ServerOpt
 	s.creditNoteH = creditNoteH
 	s.webhookOutH = webhookOutH
 	s.auditLogger = auditLogger
+	s.tenantZones = engine
 	s.auditH = auditH
 	s.authSvc = authSvc
 	s.authH = authH
