@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, formatTaxRate, type StripeProviderCredentials } from '@/lib/api'
 import { updateTenantSettings } from '@/lib/gen/queries.gen'
 import { tenantSettingsQuery, writeSavedSettings } from '@/hooks/useTenantSettings'
+import { savedPillShown } from '@/lib/settingsTabs'
 import { useBothModeQueryClients } from '@/contexts/modeQueryClients'
 import { applyApiError, showApiError } from '@/lib/formErrors'
 import { taxExampleAmounts } from '@/lib/taxExample'
@@ -399,7 +400,7 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
           <p className="text-sm text-muted-foreground mt-1">Your business details, invoice defaults, tax and payment setup</p>
         </div>
-        {!hasChanges && !loading && (
+        {savedPillShown(tab, hasChanges, loading) && (
           <span className="text-sm text-success-foreground flex items-center gap-1.5 bg-success-subtle px-3 py-1.5 rounded-lg">
             <Check size={14} /> Saved
           </span>
