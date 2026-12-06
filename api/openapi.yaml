@@ -14274,10 +14274,10 @@ paths:
               properties:
                 name:
                   type: string
+                  maxLength: 255
                   description: |
                     Whitespace is trimmed. Empty or omitted keeps the current
-                    name. Unlike create, the update does not check its
-                    length.
+                    name. Longer than 255 characters is a 422, as on create.
                 description:
                   type: string
                   description: |

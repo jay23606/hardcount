@@ -264,6 +264,37 @@ func TestUpdatePlan(t *testing.T) {
 	}
 }
 
+// TestUpdatePlan_NameLengthChecked: a PATCH name over 255 characters is refused
+// as POST refuses it, and nothing is stored.
+func TestUpdatePlan_NameLengthChecked(t *testing.T) {
+	ctx := context.Background()
+	store := newMemStore()
+	svc := NewService(store)
+	created, _, err := svc.CreatePlan(ctx, "tenant1", CreatePlanInput{
+		Code: "basic", Name: "Basic", Currency: "USD", BillingInterval: domain.BillingMonthly,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdatePlan(ctx, "tenant1", created.ID, UpdatePlanInput{Name: strings.Repeat("n", 256)}); errs.Field(err) != "name" {
+		t.Fatalf("got %v, want a refusal on name", err)
+	}
+	if got, _ := svc.GetPlan(ctx, "tenant1", created.ID); got.Name != "Basic" {
+		t.Errorf("name = %q after a refused PATCH, want Basic", got.Name)
+	}
+
+	// A plan stored with a longer name before the check: echoing that name
+	// while changing only the description still works.
+	long := strings.Repeat("n", 256)
+	legacy := store.plans[created.ID]
+	legacy.Name = long
+	store.plans[created.ID] = legacy
+	desc := "new description"
+	if _, err := svc.UpdatePlan(ctx, "tenant1", created.ID, UpdatePlanInput{Name: long, Description: &desc}); err != nil {
+		t.Fatalf("description-only PATCH echoing a stored long name: %v", err)
+	}
+}
+
 // TestUpdatePlan_EditRules is ADR-130 §5 for the plan's own fields: the base
 // fee and base_bill_timing are fixed once the plan is used, in_advance at a
 // base of 0 is refused, and name, description, tax_code and status change at

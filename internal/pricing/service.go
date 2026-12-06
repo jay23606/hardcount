@@ -392,7 +392,12 @@ func (s *Service) UpdatePlan(ctx context.Context, tenantID, id string, input Upd
 	}
 
 	return s.store.UpdatePlan(ctx, tenantID, id, func(p domain.Plan, used bool) (domain.Plan, error) {
-		if name := strings.TrimSpace(input.Name); name != "" {
+		// Only a name that changes is length-checked: a plan stored before
+		// the check may carry a longer name, and echoing it must still work.
+		if name := strings.TrimSpace(input.Name); name != "" && name != p.Name {
+			if err := domain.MaxLen("name", name, 255); err != nil {
+				return domain.Plan{}, err
+			}
 			p.Name = name
 		}
 		if input.Description != nil {

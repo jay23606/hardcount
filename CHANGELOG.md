@@ -50,6 +50,7 @@ original text.
 
 ### Fixed
 
+- **`PATCH /v1/plans/{id}` refuses a `name` over 255 characters with `422`.** It accepted any length, while `POST` refused it.
 - **Many requests at once no longer wait for each other until they time out.** Plan changes, customer archives, billing-profile saves, recipe installs, credit-note issues and the payment-update page each took a second database connection while they held one. Now each takes one.
 - **A request that sends `Connection: Upgrade` and meets a server fault answers `500` `internal_error`.** It answered `200` with an empty body.
 - **Issuing a credit note that another request voids at the same moment answers `409`.** It answered `200` with the voided note, and a refund or an `auto_issue` create answered `201`.
