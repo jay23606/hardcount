@@ -120,12 +120,14 @@ export default function AcceptInvitePage() {
           ) : tokenState === 'invalid' ? (
             <div className="space-y-4 text-sm">
               <p className="text-foreground">
-                {refusal || (
+                {refusal || (token ? (
                   <>
                     This invitation link is no longer valid. It may have expired, been revoked,
                     or already been used. Ask a workspace member to send a new invite.
                   </>
-                )}
+                ) : (
+                  'This invitation link is incomplete. Ask a workspace member to send a new invite.'
+                ))}
               </p>
               <Link to="/login">
                 <Button variant="outline" className="w-full">

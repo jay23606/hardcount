@@ -87,7 +87,9 @@ export default function ResetPasswordPage() {
           ) : tokenState === 'invalid' ? (
             <div className="space-y-4 text-sm">
               <p className="text-foreground">
-                This reset link is no longer valid. It may have been used already or expired.
+                {token
+                  ? 'This reset link is no longer valid. It may have been used already or expired.'
+                  : 'This reset link is incomplete.'}
               </p>
               <Link to="/forgot-password">
                 <Button variant="outline" className="w-full">Request a new reset link</Button>
